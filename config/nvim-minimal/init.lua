@@ -47,7 +47,7 @@ vim.o.gdefault = true
 
 -- folding
 vim.o.foldmethod = 'expr'
-vim.o.foldexpr = 'nvim_treesitter#foldexpr()'
+vim.o.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
 vim.o.foldenable = false
 
 -- visual
@@ -213,8 +213,8 @@ if not vim.g.lazy_did_setup then
         'windwp/nvim-ts-autotag',
       },
       build = ':TSUpdate',
-      opts = {
-        ensure_installed = {
+      config = function()
+        require'nvim-treesitter'.install{
           'bash',
           'comment',
           'csv',
@@ -238,42 +238,32 @@ if not vim.g.lazy_did_setup then
           'vimdoc',
           'xml',
           'yaml',
-        },
-        auto_install = true,
-        autotag = {
-          enable = true,
-          -- TODO: verify these filetypes are actually correct
-          filetypes = { 'html', 'xml', 'javascript', 'typescript', 'jsx', 'tsx' },
-        },
-        highlight = {
-          enable = true,
-          additional_vim_regex_highlighting = false,
-        },
-        incremental_selection = {
-          enable = true,
-          keymaps = {
-            init_selection = 'gr',
-            node_incremental = 'grn',
-            scope_incremental = 'grc',
-            node_decremental = 'grm',
+        }
+
+        require'nvim-ts-autotag'.setup{
+          opts = {
+            enable_close = true,
+            enable_rename = true,
+            enable_close_on_slash = false,
           },
-        },
-        indent = {
-          enable = true,
-        },
-        select = {
-          enable = true,
-          keymaps = {
-            -- TODO: flesh this out more later
-            ['af'] = '@function.outer',
-            ['if'] = '@function.inner',
-            ['ac'] = '@class.outer',
-            ['ic'] = { query = '@class.inner', desc = 'Select inner part of a class region' },
-            ['as'] = { query = '@scope', query_group = 'locals', desc = 'Select language scope' },
-          },
-        },
-      },
-      main = 'nvim-treesitter.configs',
+        }
+
+        require'nvim-treesitter-textobjects'.setup{
+          select = { lookahead = true },
+        }
+
+        vim.api.nvim_create_autocmd('FileType', {
+          group = vim.api.nvim_create_augroup('TreesitterStart', {}),
+
+          callback = function(ev)
+            if not pcall(vim.treesitter.start, ev.buf) then
+              return
+            end
+
+            vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
+        })
+      end,
     },
     {
       'JoosepAlviste/nvim-ts-context-commentstring',
@@ -354,9 +344,6 @@ if not vim.g.lazy_did_setup then
       config = function(_, opts)
         vim.notify = require'notify'
       end
-    },
-    {
-      'rickhowe/diffchar.vim',
     },
     {
       'tpope/vim-fugitive',
